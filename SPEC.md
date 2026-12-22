@@ -69,3 +69,53 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
 - I open the app once with network, switch on airplane mode in the installed app, then swipe
   the app away and reopen it. It passes when it opens, shows the list and lets me add, tick
   and delete items. Tested in the installed app (home-screen icon), not in a Safari tab.
+
+## Build decisions
+1. The detailed save/load/clear rules are those under "My decisions"; the Must-have line only
+   names the feature.
+2. "Clear ticked" shows a Confirm button for 5 s; nothing is cleared without Confirm.
+3. Delete mode: if 5 s pass without Confirm, the Confirm button disappears; delete mode and
+   the marks stay. A "Cancel" button leaves delete mode and removes the marks. In delete mode
+   the tick buttons are hidden, so tapping a row only marks it.
+4. Deleting a saved list shows a Confirm button for 5 s.
+5. When saving a 4th list, picking the list to delete is the confirmation; the new list is
+   then saved. Cancel saves nothing.
+6. Saving under an existing name when 3 lists are saved overwrites that list (with the 5 s
+   Confirm); the app does not ask which list to delete.
+7. Saved-list names are normalised like item names (trimmed, double spaces become one); the
+   20-character limit counts after normalising.
+8. When editing, an item is never a duplicate of itself ("milk" → "Milk" is allowed).
+9. An invalid quantity (0, above 5000, not a whole number) is rejected with a message, not
+   corrected. An empty quantity field means the default 1.
+10. Ties in the sort (A–Z) ignore case.
+11. Save, load, clear and edit controls are at the bottom of the screen (see 18–20).
+12. The Enter/Go key on the keyboard adds the item, like the Add button.
+13. When a duplicate is rejected, the existing row is scrolled into view, then highlighted.
+14. "Clear the shopping list" clears only the current list; saved lists stay.
+15. Storage: one localStorage key, ShopTicker, holding one JSON object
+    {version, current, saved}. If the stored data cannot be read, the storage-failure
+    message is shown and the app starts with an empty list; the broken data is not
+    overwritten until the next change.
+16. Icons: icon-180.png (apple-touch-icon), icon-192.png and icon-512.png (manifest).
+17. Settings block at the top of the script: max quantity 5000, confirm time 5 s, max 3 saved
+    lists, list name max 20 characters, item name max 40 characters, message time 3 s,
+    highlight time 1.5 s.
+18. Bottom area, from top to bottom: message line; action row "Delete" · "Clear ticked" ·
+    "Lists"; input bar name · quantity · unit (g / ml / pcs) · "Add" at the right end.
+19. Edit: tapping an item's name fills the input bar with that item; "Add" becomes "Save",
+    and a "Cancel" button appears. The same rules as for adding apply.
+20. "Lists" opens a panel that slides up from the bottom: name field and "Save", the saved
+    lists (each with "Load" and "Delete"), "Clear list" and "Close".
+21. Confirm pattern: the pressed button is replaced by a red "Confirm (5)" that counts down.
+    Only one Confirm is active at a time; starting another action cancels the old one.
+22. Row display: "Milk — 2 pcs" with a 44 × 44 px tick button (✓) on the right; ticked rows
+    are greyed and struck through.
+23. The storage-failure message stays visible until the next successful save.
+24. The input bar is moved above the iOS keyboard with window.visualViewport.
+25. Icons are made with a small Python script using only the standard library; the script is
+    not part of the project. Design: white check mark on a green square.
+26. Overwriting a saved list keeps its original spelling ("Weekly" stays "Weekly" when saved
+    again as "weekly").
+27. The order of items in the stored data does not matter; the sort is applied on every
+    render.
+28. Empty saved-list names are not allowed.
