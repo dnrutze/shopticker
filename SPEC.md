@@ -141,3 +141,20 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
       cannot be read (see 15).
 36. An empty list shows the text "Your list is empty."
 37. If any entry in the stored list is invalid, the whole stored list counts as unreadable.
+38. A new backup overwrites the previous ShopTicker-backup.
+39. The action row has three equal slots in the order Delete · Clear ticked · Lists; a slot
+    stays blank until its button is built (no greyed-out placeholder buttons).
+40. A Confirm button counts down once a second (5, 4, 3, 2, 1); after 5 s the button shows
+    its normal text again and nothing happens.
+41. A pending Confirm is cancelled by ticking or unticking any item, or by tapping Add (the
+    Enter/Go key counts as Add).
+42. When nothing is ticked, "Clear ticked" is greyed out and cannot be tapped; no message.
+43. After Clear ticked, the message "3 ticked items cleared." is shown (one item:
+    "1 ticked item cleared.").
+44. Only the tick button ticks or unticks an item; tapping the name does nothing until
+    editing is built (see 19).
+45. Tick button: unticked = white box with a grey border; ticked = green box with a white ✓.
+    Screen readers hear "Tick Milk" or "Untick Milk".
+46. A ticked or unticked row moves to its place without animation or highlight.
+47. Taps on a Confirm button during its first 0.5 s are ignored, so a double tap cannot
+    confirm. The 0.5 s is in the settings block.

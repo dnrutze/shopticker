@@ -26,8 +26,8 @@
   #list li {
     display: flex;
     align-items: center;
-    min-height: 44px;
-    padding: 0 12px;
+    min-height: 48px;
+    padding: 2px 2px 2px 12px;
     margin-bottom: 6px;
     background: #fff;
     border-radius: 8px;
@@ -35,6 +35,43 @@
   }
   #list li.highlight { background: #ffe066; }
   #list li .name { flex: 1; overflow-wrap: anywhere; }
+  #list li.done .name { color: #888; text-decoration: line-through; }
+  button { touch-action: manipulation; }
+  .tick {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-left: 8px;
+    border: 2px solid #999;
+    border-radius: 8px;
+    background: #fff;
+    color: transparent;
+    font-size: 22px;
+    line-height: 1;
+    padding: 0;
+  }
+  .tick.on { background: #2e7d32; border-color: #2e7d32; color: #fff; }
+  #actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  #actions button {
+    height: 44px;
+    font-size: 16px;
+    border: 1px solid #aaa;
+    border-radius: 8px;
+    background: #fff;
+    color: #222;
+  }
+  #actions button:disabled { opacity: 0.4; }
+  #actions button.confirming {
+    background: #c62828;
+    border-color: #c62828;
+    color: #fff;
+    font-weight: 600;
+  }
   #empty { padding: 24px; text-align: center; color: #777; }
   #bottom {
     background: #fff;
@@ -74,6 +111,11 @@
 
 <div id="bottom">
   <p id="message" role="status" aria-live="polite"></p>
+  <div id="actions">
+    <span></span><!-- slot: Delete (step 4) -->
+    <button id="clearTickedBtn" type="button" disabled>Clear ticked</button>
+    <span></span><!-- slot: Lists (step 5) -->
+  </div>
   <form id="addForm" autocomplete="off">
     <input id="nameInput" type="text" placeholder="Item" aria-label="Item name" enterkeyhint="go">
     <input id="qtyInput" type="text" inputmode="numeric" placeholder="1" aria-label="Quantity" enterkeyhint="go">
@@ -94,7 +136,8 @@ const SETTINGS = {
   STORAGE_KEY: 'ShopTicker',
   BACKUP_KEY: 'ShopTicker-backup',
   MAX_QTY: 5000,
-  CONFIRM_MS: 5000,      // used from step 2 on
+  CONFIRM_MS: 5000,
+  CONFIRM_GUARD_MS: 500, // taps on a new Confirm button are ignored this long
   MAX_SAVED: 3,          // used from step 5 on
   LIST_NAME_MAX: 20,     // used from step 5 on
   ITEM_NAME_MAX: 40,
@@ -111,6 +154,7 @@ const MSG = {
   badQty: 'Quantity must be a whole number from 1 to ' + SETTINGS.MAX_QTY + '.',
   storageFailed: 'Storage failed — changes will not be kept.',
   unreadable: 'Saved list could not be read — starting empty.',
+  cleared: n => n + (n === 1 ? ' ticked item cleared.' : ' ticked items cleared.'),
 };
 
 // ===== State =====
@@ -125,6 +169,7 @@ const form = document.getElementById('addForm');
 const nameInput = document.getElementById('nameInput');
 const qtyInput = document.getElementById('qtyInput');
 const unitSelect = document.getElementById('unitSelect');
+const clearTickedBtn = document.getElementById('clearTickedBtn');
 
 nameInput.maxLength = SETTINGS.ITEM_NAME_MAX;
 
@@ -224,9 +269,20 @@ function render() {
     name.className = 'name';
     name.textContent = it.name + ' — ' + it.qty + ' ' + it.unit; // textContent: no HTML
     li.appendChild(name);
+    const tick = document.createElement('button');
+    tick.type = 'button';
+    tick.className = 'tick' + (it.ticked ? ' on' : '');
+    tick.textContent = '✓';
+    tick.setAttribute('aria-pressed', String(it.ticked));
+    tick.setAttribute('aria-label', (it.ticked ? 'Untick ' : 'Tick ') + it.name);
+    li.appendChild(tick);
+    if (it.ticked) li.classList.add('done');
     listEl.appendChild(li);
   }
   emptyEl.hidden = items.length > 0;
+  if (!confirmState) {
+    clearTickedBtn.disabled = !state.current.some(it => it.ticked);
+  }
 }
 
 function highlightRow(key) {
@@ -237,7 +293,7 @@ function highlightRow(key) {
   setTimeout(() => row.classList.remove('highlight'), SETTINGS.HIGHLIGHT_MS);
 }
 
-// ===== Adding =====
+// ===== Quantity =====
 function parseQty(raw) {
   const s = raw.trim();
   if (s === '') return SETTINGS.DEFAULT_QTY;
@@ -246,8 +302,82 @@ function parseQty(raw) {
   return n >= 1 && n <= SETTINGS.MAX_QTY ? n : null;
 }
 
+// ===== Confirm pattern =====
+// The pressed button turns into a red "Confirm (n)" countdown. Only one Confirm
+// is active at a time. Taps in the first CONFIRM_GUARD_MS are ignored, so a
+// double tap cannot confirm. After CONFIRM_MS the button returns, nothing done.
+let confirmState = null; // { button, label, onConfirm, startedAt, timer, ticker }
+
+function startConfirm(button, onConfirm) {
+  cancelConfirm();
+  const startedAt = Date.now();
+  confirmState = {
+    button: button,
+    label: button.textContent,
+    onConfirm: onConfirm,
+    startedAt: startedAt,
+    timer: setTimeout(cancelConfirm, SETTINGS.CONFIRM_MS),
+    ticker: setInterval(updateConfirmText, 1000),
+  };
+  button.classList.add('confirming');
+  updateConfirmText();
+}
+
+function updateConfirmText() {
+  if (!confirmState) return;
+  const left = SETTINGS.CONFIRM_MS - (Date.now() - confirmState.startedAt);
+  confirmState.button.textContent = 'Confirm (' + Math.max(1, Math.ceil(left / 1000)) + ')';
+}
+
+function cancelConfirm() {
+  if (!confirmState) return;
+  clearTimeout(confirmState.timer);
+  clearInterval(confirmState.ticker);
+  confirmState.button.classList.remove('confirming');
+  confirmState.button.textContent = confirmState.label;
+  confirmState = null;
+  render();
+}
+
+// Returns true if the tap belonged to an active Confirm (used or ignored).
+function handleConfirmTap(button) {
+  if (!confirmState || confirmState.button !== button) return false;
+  if (Date.now() - confirmState.startedAt < SETTINGS.CONFIRM_GUARD_MS) return true; // ignored
+  const action = confirmState.onConfirm;
+  cancelConfirm();
+  action();
+  return true;
+}
+
+// ===== Ticking =====
+listEl.addEventListener('click', e => {
+  const tick = e.target.closest('.tick');
+  if (!tick) return;
+  const key = tick.closest('li').dataset.key;
+  const item = state.current.find(it => nameKey(it.name) === key);
+  if (!item) return;
+  cancelConfirm();
+  item.ticked = !item.ticked;
+  save();
+  render();
+});
+
+// ===== Clear ticked =====
+clearTickedBtn.addEventListener('click', () => {
+  if (handleConfirmTap(clearTickedBtn)) return;
+  startConfirm(clearTickedBtn, () => {
+    const count = state.current.filter(it => it.ticked).length;
+    state.current = state.current.filter(it => !it.ticked);
+    save();
+    render();
+    showMessage(MSG.cleared(count));
+  });
+});
+
+// ===== Adding =====
 form.addEventListener('submit', e => {
   e.preventDefault();
+  cancelConfirm();
   const name = normalizeName(nameInput.value);
   if (name === '') {
     showMessage(MSG.emptyName);
