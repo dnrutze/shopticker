@@ -157,4 +157,4 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
     Screen readers hear "Tick Milk" or "Untick Milk".
 46. A ticked or unticked row moves to its place without animation or highlight.
 47. Taps on a Confirm button during its first 0.5 s are ignored, so a double tap cannot
-    confirm. The 0.5 s is in the settings block.
+    confirm. The 0.8 s is in the settings block.
