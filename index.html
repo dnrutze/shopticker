@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ShopTicker</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 17px;
+    background: #f4f4f4;
+    color: #222;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+  #list {
+    flex: 1;
+    overflow-y: auto;
+    margin: 0;
+    padding: 8px;
+    list-style: none;
+  }
+  #list li {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    margin-bottom: 6px;
+    background: #fff;
+    border-radius: 8px;
+    transition: background-color 0.3s;
+  }
+  #list li.highlight { background: #ffe066; }
+  #list li .name { flex: 1; overflow-wrap: anywhere; }
+  #empty { padding: 24px; text-align: center; color: #777; }
+  #bottom {
+    background: #fff;
+    border-top: 1px solid #ccc;
+    padding: 6px 8px 8px;
+  }
+  #message {
+    min-height: 22px;
+    margin: 0 0 6px;
+    font-size: 15px;
+    color: #b00020;
+  }
+  #addForm { display: flex; gap: 6px; }
+  #addForm input, #addForm select, #addForm button {
+    height: 44px;
+    font-size: 17px;
+    border: 1px solid #aaa;
+    border-radius: 8px;
+    padding: 0 8px;
+  }
+  #nameInput { flex: 1; min-width: 0; }
+  #qtyInput { width: 64px; text-align: right; }
+  #unitSelect { width: 72px; background: #fff; }
+  #addBtn {
+    min-width: 64px;
+    background: #2e7d32;
+    border-color: #2e7d32;
+    color: #fff;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+<ul id="list"></ul>
+<p id="empty" hidden>Your list is empty.</p>
+
+<div id="bottom">
+  <p id="message" role="status" aria-live="polite"></p>
+  <form id="addForm" autocomplete="off">
+    <input id="nameInput" type="text" placeholder="Item" aria-label="Item name" enterkeyhint="go">
+    <input id="qtyInput" type="text" inputmode="numeric" value="1" aria-label="Quantity" enterkeyhint="go">
+    <select id="unitSelect" aria-label="Unit">
+      <option value="g">g</option>
+      <option value="ml">ml</option>
+      <option value="pcs" selected>pcs</option>
+    </select>
+    <button id="addBtn" type="submit">Add</button>
+  </form>
+</div>
+
+<script>
+'use strict';
+
+// ===== Settings =====
+const SETTINGS = {
+  STORAGE_KEY: 'ShopTicker',
+  BACKUP_KEY: 'ShopTicker-backup',
+  MAX_QTY: 5000,
+  CONFIRM_MS: 5000,      // used from step 2 on
+  MAX_SAVED: 3,          // used from step 5 on
+  LIST_NAME_MAX: 20,     // used from step 5 on
+  ITEM_NAME_MAX: 40,
+  MSG_MS: 3000,
+  HIGHLIGHT_MS: 1500,
+  UNITS: ['g', 'ml', 'pcs'],
+  DEFAULT_QTY: 1,
+  DEFAULT_UNIT: 'pcs',
+};
+
+const MSG = {
+  emptyName: 'Please enter a name.',
+  duplicate: name => name + ' is already on the list.',
+  badQty: 'Quantity must be a whole number from 1 to ' + SETTINGS.MAX_QTY + '.',
+  storageFailed: 'Storage failed — changes will not be kept.',
+  unreadable: 'Saved list could not be read — starting empty.',
+};
+
+// ===== State =====
+// item: { name, qty, unit, ticked }
+let state = { version: 1, current: [], saved: [] };
+
+// ===== Elements =====
+const listEl = document.getElementById('list');
+const emptyEl = document.getElementById('empty');
+const messageEl = document.getElementById('message');
+const form = document.getElementById('addForm');
+const nameInput = document.getElementById('nameInput');
+const qtyInput = document.getElementById('qtyInput');
+const unitSelect = document.getElementById('unitSelect');
+
+nameInput.maxLength = SETTINGS.ITEM_NAME_MAX;
+
+// ===== Messages =====
+// A sticky message (storage problems) stays until the next successful save.
+// A normal message shows for MSG_MS, then the sticky one (if any) returns.
+let stickyMsg = '';
+let msgTimer = null;
+
+function showMessage(text) {
+  clearTimeout(msgTimer);
+  messageEl.textContent = text;
+  msgTimer = setTimeout(() => { messageEl.textContent = stickyMsg; }, SETTINGS.MSG_MS);
+}
+
+function setSticky(text) {
+  stickyMsg = text;
+  clearTimeout(msgTimer);
+  messageEl.textContent = text;
+}
+
+// ===== Names =====
+function normalizeName(s) {
+  return s.trim().replace(/\s+/g, ' ');
+}
+
+function nameKey(s) {
+  return normalizeName(s).toLowerCase();
+}
+
+// ===== Storage =====
+function isValidItem(it) {
+  return it && typeof it === 'object' &&
+    typeof it.name === 'string' && normalizeName(it.name) !== '' &&
+    Number.isInteger(it.qty) && it.qty >= 1 && it.qty <= SETTINGS.MAX_QTY &&
+    SETTINGS.UNITS.includes(it.unit) &&
+    typeof it.ticked === 'boolean';
+}
+
+function parseStored(text) {
+  const data = JSON.parse(text); // throws on broken JSON
+  if (!data || typeof data !== 'object' || !Array.isArray(data.current)) {
+    throw new Error('wrong shape');
+  }
+  const saved = data.saved === undefined ? [] : data.saved;
+  if (!Array.isArray(saved) || !data.current.every(isValidItem)) {
+    throw new Error('wrong shape');
+  }
+  return { version: 1, current: data.current, saved: saved };
+}
+
+function load() {
+  let text;
+  try {
+    text = localStorage.getItem(SETTINGS.STORAGE_KEY);
+  } catch (e) {
+    setSticky(MSG.storageFailed);
+    return;
+  }
+  if (text === null) return; // first visit
+
+  try {
+    state = parseStored(text);
+  } catch (e) {
+    try {
+      localStorage.setItem(SETTINGS.BACKUP_KEY, text);
+    } catch (e2) {
+      // backup failed too; the message below still tells the user
+    }
+    setSticky(MSG.unreadable);
+  }
+}
+
+function save() {
+  try {
+    localStorage.setItem(SETTINGS.STORAGE_KEY, JSON.stringify(state));
+    if (stickyMsg) setSticky('');
+  } catch (e) {
+    setSticky(MSG.storageFailed);
+  }
+}
+
+// ===== Sorting and rendering =====
+function compareItems(a, b) {
+  if (a.ticked !== b.ticked) return a.ticked ? 1 : -1;
+  if (a.qty !== b.qty) return b.qty - a.qty;
+  return a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
+}
+
+function render() {
+  const items = state.current.slice().sort(compareItems);
+  listEl.textContent = '';
+  for (const it of items) {
+    const li = document.createElement('li');
+    li.dataset.key = nameKey(it.name);
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = it.name + ' — ' + it.qty + ' ' + it.unit; // textContent: no HTML
+    li.appendChild(name);
+    listEl.appendChild(li);
+  }
+  emptyEl.hidden = items.length > 0;
+}
+
+function highlightRow(key) {
+  const row = Array.from(listEl.children).find(li => li.dataset.key === key);
+  if (!row) return;
+  row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  row.classList.add('highlight');
+  setTimeout(() => row.classList.remove('highlight'), SETTINGS.HIGHLIGHT_MS);
+}
+
+// ===== Adding =====
+function parseQty(raw) {
+  const s = raw.trim();
+  if (s === '') return SETTINGS.DEFAULT_QTY;
+  if (!/^\d+$/.test(s)) return null;
+  const n = Number(s);
+  return n >= 1 && n <= SETTINGS.MAX_QTY ? n : null;
+}
+
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const name = normalizeName(nameInput.value);
+  if (name === '') {
+    showMessage(MSG.emptyName);
+    nameInput.focus();
+    return;
+  }
+  const existing = state.current.find(it => nameKey(it.name) === nameKey(name));
+  if (existing) {
+    showMessage(MSG.duplicate(existing.name));
+    highlightRow(nameKey(existing.name));
+    nameInput.focus();
+    return;
+  }
+  const qty = parseQty(qtyInput.value);
+  if (qty === null) {
+    showMessage(MSG.badQty);
+    qtyInput.focus();
+    return;
+  }
+
+  state.current.push({ name: name, qty: qty, unit: unitSelect.value, ticked: false });
+  save();
+  render();
+
+  // Reset name and quantity; the unit stays as last used.
+  nameInput.value = '';
+  qtyInput.value = String(SETTINGS.DEFAULT_QTY);
+  nameInput.focus();
+});
+
+// ===== Start =====
+load();
+render();
+</script>
+</body>
+</html>
