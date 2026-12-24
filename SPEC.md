@@ -10,7 +10,7 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
 - Tick / untick an item; ticked items move to the bottom of the list.
 - Delete items: tap "Delete" at the bottom → tap items to mark them → tap "Delete selected"
   → a Confirm button stays visible for 5 s; nothing is deleted without Confirm.
-- "Clear ticked" button removes all ticked items at once.
+- "Clear ticked" button removes all ticked items together, after Confirm.
 - The list survives closing and reopening (localStorage, wrapped in try/catch). If storage
   fails, the user sees a message that storage failed.
 - One-handed layout: the button to tick an item is on the right side of the screen; the
@@ -93,9 +93,10 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
 13. When a duplicate is rejected, the existing row is scrolled into view, then highlighted.
 14. "Clear the shopping list" clears only the current list; saved lists stay.
 15. Storage: one localStorage key, ShopTicker, holding one JSON object
-    {version, current, saved}. If the stored data cannot be read, the storage-failure
-    message is shown and the app starts with an empty list; the broken data is not
-    overwritten until the next change.
+    {version, current, saved}. If the stored data exists but cannot be read, the unreadable
+    text is first copied to the key ShopTicker-backup, the message "Saved list could not be
+    read — starting empty." is shown and the app starts with an empty list; ShopTicker is
+    not overwritten until the next change (see 23 and 35).
 16. Icons: icon-180.png (apple-touch-icon), icon-192.png and icon-512.png (manifest).
 17. Settings block at the top of the script: max quantity 5000, confirm time 5 s, max 3 saved
     lists, list name max 20 characters, item name max 40 characters, message time 3 s,
@@ -110,7 +111,8 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
     Only one Confirm is active at a time; starting another action cancels the old one.
 22. Row display: "Milk — 2 pcs" with a 44 × 44 px tick button (✓) on the right; ticked rows
     are greyed and struck through.
-23. The storage-failure message stays visible until the next successful save.
+23. Both storage messages ("Storage failed …" and "Saved list could not be read …") stay
+    visible until the next successful save.
 24. The input bar is moved above the iOS keyboard with window.visualViewport.
 25. Icons are made with a small Python script using only the standard library; the script is
     not part of the project. Design: white check mark on a green square.
@@ -119,3 +121,23 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
 27. The order of items in the stored data does not matter; the sort is applied on every
     render.
 28. Empty saved-list names are not allowed.
+29. After a successful Add, the name field and the quantity field are emptied and the cursor
+    stays in the name field (on the iPhone the keyboard stays open).
+30. The quantity field starts empty and shows a grey placeholder "1"; an empty field means 1.
+    Because it is emptied after every successful Add, an old quantity is never reused.
+31. After a successful Add, the unit stays as last chosen. After a reload the unit is pcs again.
+32. After a rejected Add, the bar keeps what was typed (name, quantity and unit).
+33. The quantity field is a text field with a number keypad, not a number field; on the
+    iPhone the keypad has no decimal point.
+34. The name field accepts at most 40 characters; longer typing or pasting is cut to 40,
+    with no message.
+35. Message texts:
+    - "Please enter a name."
+    - "<name> is already on the list." (with the stored spelling of the existing item)
+    - "Quantity must be a whole number from 1 to 5000."
+    - "Storage failed — changes will not be kept." — only when storage is blocked or saving
+      fails.
+    - "Saved list could not be read — starting empty." — only when stored data exists but
+      cannot be read (see 15).
+36. An empty list shows the text "Your list is empty."
+37. If any entry in the stored list is invalid, the whole stored list counts as unreadable.

@@ -57,6 +57,7 @@
   }
   #nameInput { flex: 1; min-width: 0; }
   #qtyInput { width: 64px; text-align: right; }
+  #qtyInput::placeholder { color: #999; }
   #unitSelect { width: 72px; background: #fff; }
   #addBtn {
     min-width: 64px;
@@ -75,7 +76,7 @@
   <p id="message" role="status" aria-live="polite"></p>
   <form id="addForm" autocomplete="off">
     <input id="nameInput" type="text" placeholder="Item" aria-label="Item name" enterkeyhint="go">
-    <input id="qtyInput" type="text" inputmode="numeric" value="1" aria-label="Quantity" enterkeyhint="go">
+    <input id="qtyInput" type="text" inputmode="numeric" placeholder="1" aria-label="Quantity" enterkeyhint="go">
     <select id="unitSelect" aria-label="Unit">
       <option value="g">g</option>
       <option value="ml">ml</option>
@@ -271,9 +272,9 @@ form.addEventListener('submit', e => {
   save();
   render();
 
-  // Reset name and quantity; the unit stays as last used.
+  // Empty name and quantity (placeholder shows 1); the unit stays as last used.
   nameInput.value = '';
-  qtyInput.value = String(SETTINGS.DEFAULT_QTY);
+  qtyInput.value = '';
   nameInput.focus();
 });
 
