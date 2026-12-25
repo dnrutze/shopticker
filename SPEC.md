@@ -223,11 +223,12 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
 74. A double tap on Delete or on Confirm never deletes a second item or triggers another
     button (see also 80).
 75. After deleting the last item, the list shows "Your list is empty.".
-76. Open point for Step 6: in Safari on the iPhone, after tapping Add the text cursor is drawn
-    below the name field; it moves into the field when the field is tapped. A first fix (not
-    calling focus() again when the name field already has focus) did not help on the iPhone
-    and was undone. Step 6 retest: the fault did not occur in four test copies, including an
-    unchanged control, or in the real app. No cursor change was made.
+76. Open point: in the installed app on the iPhone, the text cursor is drawn 26 px away from
+    its field after switching between the text keyboard (name field) and the number keyboard
+    (quantity field). The two keyboards differ in height, so the bar moves 26 px, and Safari
+    draws the cursor at the bar's previous position. (Earlier notes blamed tapping Add; the
+    trigger is the keyboard switch. The Step 6 test copies did not switch keyboards.) A fix is
+    being tried in throwaway copies; index.html is not changed for it yet.
 77. Storage of saved lists: in ShopTicker, "saved" is a list of {name, items}; items have the
     same form as the current list, ticks included. Data without "saved" or with saved: []
     keeps working. "saved" is checked on its own (an array of at most 3 lists, each with a
@@ -292,5 +293,8 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
     input bar while the keyboard is closed, and 8 px while it is open; the left and right
     edges keep the safe-area insets. The viewport meta tag needs viewport-fit=cover for this.
     In a normal Safari tab the layout does not change.
-92. The keyboard counts as open while the visible height is below 85 % of the window height
-    (a value in the settings block).
+92. The keyboard counts as open while the visible height is below 85 % (a value in the
+    settings block) of the largest visible height seen in the current orientation. The rule
+    does not use window.innerHeight, because in the installed app it shrinks with the
+    keyboard. A change of the visible width counts as turning the phone and starts a new
+    largest height.

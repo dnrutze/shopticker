@@ -262,7 +262,7 @@ const SETTINGS = {
   ITEM_NAME_MAX: 40,
   MSG_MS: 3000,
   HIGHLIGHT_MS: 1500,
-  KEYBOARD_OPEN_RATIO: 0.85, // keyboard counts as open below 85 % of the window height
+  KEYBOARD_OPEN_RATIO: 0.85, // keyboard counts as open below 85 % of the largest visible height
   UNITS: ['g', 'ml', 'pcs'],
   DEFAULT_QTY: 1,
   DEFAULT_UNIT: 'pcs',
@@ -893,13 +893,25 @@ qtyInput.addEventListener('click', selectQty);
 // window.visualViewport smaller (and may shift it down). The body is pinned to
 // the visual viewport, so the bottom part sits on the keyboard and the list
 // area shrinks. When the keyboard closes, the body is full height again.
+// Keyboard open = visible height below KEYBOARD_OPEN_RATIO of the largest visible
+// height seen in this orientation. window.innerHeight is not used: in the
+// installed app it shrinks with the keyboard (SPEC 92). A new visible width
+// means the phone was turned, so the largest height starts again.
+let fullHeight = 0;
+let fullHeightWidth = 0;
+
 function fitToVisualViewport() {
   const vv = window.visualViewport;
   if (!vv) return;
   document.body.style.top = vv.offsetTop + 'px';
   document.body.style.height = vv.height + 'px';
+  if (Math.round(vv.width) !== fullHeightWidth) {
+    fullHeightWidth = Math.round(vv.width);
+    fullHeight = 0;
+  }
+  fullHeight = Math.max(fullHeight, vv.height);
   document.documentElement.classList.toggle('kb-open',
-    vv.height < window.innerHeight * SETTINGS.KEYBOARD_OPEN_RATIO);
+    vv.height < fullHeight * SETTINGS.KEYBOARD_OPEN_RATIO);
 }
 
 // Started from the home screen (installed app)? Only then do safe areas apply.
