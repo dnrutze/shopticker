@@ -62,6 +62,7 @@ test.describe('Step 3 – edit an item', () => {
 
   test('check 2: saving a new quantity and unit re-sorts and returns to add mode', async ({ page }) => {
     await h.edit(page, 'Milk');
+    await h.freezeClock(page); // stricter: nothing can time out while checks retry
     await saveEdit(page, { qty: 3, unit: 'ml' });
     await h.expectRows(page, ['Rice — 5000 g', 'Flour — 500 g', 'apple — 6 pcs',
       'Milk — 3 ml', 'Bread rolls — 1 pcs', 'Eggs — 6 pcs']);
@@ -88,6 +89,7 @@ test.describe('Step 3 – edit an item', () => {
 
   test('check 4: the same item with new capitals is allowed', async ({ page }) => {
     await h.edit(page, 'Milk');
+    await h.freezeClock(page); // stricter: nothing can time out while checks retry
     await saveEdit(page, { name: 'MILK' });
     await expect(h.message(page)).toHaveText('');
     await h.expectRows(page, ['Rice — 5000 g', 'Flour — 500 g', 'apple — 6 pcs',
@@ -219,10 +221,15 @@ test.describe('Step 3 – edit an item', () => {
   });
 
   test('check 16: starting an edit cancels a pending Clear ticked Confirm', async ({ page }) => {
+    await h.freezeClock(page); // stricter: nothing can time out while checks retry
     await h.clearTicked(page).click();
-    await expect(h.clearTicked(page)).toHaveText(/^Confirm/);
+    await expect(h.clearTicked(page)).toHaveText('Confirm (5)');
     await h.edit(page, 'Flour');
     await expect(page.getByText(editRowText('Flour'), { exact: true })).toBeVisible();
+    // Stricter: already cancelled when the edit starts (the action row is hidden
+    // now), not only after Cancel, which also cancels a Confirm since Step 4.
+    await expect(page.locator('#actions').getByRole('button',
+      { name: 'Clear ticked', exact: true, includeHidden: true })).toHaveCount(1);
     await h.cancelButton(page).click();
     await expect(h.clearTicked(page)).toHaveText('Clear ticked');
     await expect(h.rows(page)).toHaveCount(6);

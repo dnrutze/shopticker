@@ -8,8 +8,8 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
 - Edit an item's name, amount and unit after adding it; the same rules as for adding apply
   (no empty name, no duplicate, amount 1–5000).
 - Tick / untick an item; ticked items move to the bottom of the list.
-- Delete items: tap "Delete" at the bottom → tap items to mark them → tap "Delete selected"
-  → a Confirm button stays visible for 5 s; nothing is deleted without Confirm.
+- Delete an item: tap its name to edit it → tap "Delete" in the edit row at the bottom → a
+  Confirm button stays visible for 5 s; nothing is deleted without Confirm (see 69–75).
 - "Clear ticked" button removes all ticked items together, after Confirm.
 - The list survives closing and reopening (localStorage, wrapped in try/catch). If storage
   fails, the user sees a message that storage failed.
@@ -74,9 +74,7 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
 1. The detailed save/load/clear rules are those under "My decisions"; the Must-have line only
    names the feature.
 2. "Clear ticked" shows a Confirm button for 5 s; nothing is cleared without Confirm.
-3. Delete mode: if 5 s pass without Confirm, the Confirm button disappears; delete mode and
-   the marks stay. A "Cancel" button leaves delete mode and removes the marks. In delete mode
-   the tick buttons are hidden, so tapping a row only marks it.
+3. There is no delete mode. An item is deleted from its edit row (see 69–75).
 4. Deleting a saved list shows a Confirm button for 5 s.
 5. When saving a 4th list, picking the list to delete is the confirmation; the new list is
    then saved. Cancel saves nothing.
@@ -101,8 +99,8 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
 17. Settings block at the top of the script: max quantity 5000, confirm time 5 s, max 3 saved
     lists, list name max 20 characters, item name max 40 characters, message time 3 s,
     highlight time 1.5 s, Confirm tap guard 0.8 s (see 47).
-18. Bottom area, from top to bottom: message line; action row "Delete" · "Clear ticked" ·
-    "Lists"; input bar name · quantity · unit (g / ml / pcs) · "Add" at the right end.
+18. Bottom area, from top to bottom: message line; action row (empty) · "Clear ticked" ·
+    "Lists", or the edit row while editing (see 50); input bar name · quantity · unit (g / ml / pcs) · "Add" at the right end.
 19. Edit: tapping an item's name fills the input bar with that item; "Add" becomes "Save",
     and a "Cancel" button appears. The same rules as for adding apply.
 20. "Lists" opens a panel that slides up from the bottom: name field and "Save", the saved
@@ -140,15 +138,17 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
       fails.
     - "Saved list could not be read — starting empty." — only when stored data exists but
       cannot be read (see 15).
+    - "<name> deleted." (with the stored name of the deleted item, see 71)
 36. An empty list shows the text "Your list is empty."
 37. If any entry in the stored list is invalid, the whole stored list counts as unreadable.
 38. A new backup overwrites the previous ShopTicker-backup.
-39. The action row has three equal slots in the order Delete · Clear ticked · Lists; a slot
-    stays blank until its button is built (no greyed-out placeholder buttons).
+39. The action row has three equal slots: empty · Clear ticked · Lists. The left slot stays
+    empty (no Delete button there, see 69); a slot stays blank until its button is built (no
+    greyed-out placeholder buttons).
 40. A Confirm button counts down once a second (5, 4, 3, 2, 1); after 5 s the button shows
     its normal text again and nothing happens.
 41. A pending Confirm is cancelled by ticking or unticking any item, or by tapping Add (the
-    Enter/Go key counts as Add).
+    Enter/Go key counts as Add). For the Delete Confirm, see 73.
 42. When nothing is ticked, "Clear ticked" is greyed out and cannot be tapped; no message.
 43. After Clear ticked, the message "3 ticked items cleared." is shown (one item:
     "1 ticked item cleared.").
@@ -163,8 +163,8 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
     button, at least 44 px high. Screen readers hear "Edit Milk".
 49. Edit mode fills the name field with the stored name, the quantity field with the stored
     number (not empty) and the unit with the item's unit.
-50. While editing, the action row is replaced by a row with the text "Editing: Milk" and a
-    "Cancel" button on the right. The input bar keeps its width; "Save" stays at the right
+50. While editing, the action row is replaced by the edit row: "Delete" on the left,
+    "Editing: Milk" in the middle and "Cancel" on the right (see 69). The input bar keeps its width; "Save" stays at the right
     end. Clear ticked cannot be tapped during an edit.
 51. The row being edited has a blue outline.
 52. After Save or Cancel the bar returns to add mode: name and quantity empty (grey "1"),
@@ -184,7 +184,7 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
 61. Tapping a name puts the cursor in the quantity field with its value selected (the iPhone
     keyboard opens; see 68). After Save or Cancel the cursor leaves the field and the
     keyboard closes (unlike Add, see 29).
-62. Starting delete mode (step 4) ends an edit like Cancel.
+62. (Replaced) There is no delete mode; see 3 and 69–75.
 63. A double tap on Cancel must never start or confirm Clear ticked.
 64. The page itself does not scroll. The list scrolls in its own area at the top; the action
     row or edit row and the input bar always stay visible at the bottom.
@@ -198,3 +198,21 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
     work in iOS Safari, where a selection made on focus can be lost when the tap ends.
 68. Starting an edit puts the cursor in the quantity field with its value selected, not in the
     name field (replaces the cursor part of 61's earlier wording).
+69. The edit row shows "Delete" on the left, "Editing: <name>" in the middle and "Cancel" on
+    the right. The normal action row has no Delete button.
+70. Delete uses the Confirm pattern: red "Confirm (5)" countdown, 5 s, and the 0.8 s guard
+    (see 21, 40 and 47).
+71. Confirm deletes only the item being edited, ticked or not, and saves. Editing ends as
+    after Save, and the message is "<name> deleted." with the stored name. Unsaved changes in
+    the bar are dropped.
+72. Without Confirm within 5 s, nothing is deleted. Editing continues and typed changes stay.
+73. A pending Delete Confirm is cancelled by Save (also when the Save is rejected), Cancel,
+    tapping another name, ticking or unticking, and a reload. Typing in the bar does not
+    cancel it.
+74. A double tap on Delete or on Confirm never deletes a second item or triggers another
+    button.
+75. After deleting the last item, the list shows "Your list is empty.".
+76. Open point for Step 6: in Safari on the iPhone, after tapping Add the text cursor is drawn
+    below the name field; it moves into the field when the field is tapped. A first fix (not
+    calling focus() again when the name field already has focus) did not help on the iPhone
+    and was undone.

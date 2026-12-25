@@ -80,7 +80,8 @@
     align-items: center;
   }
   #editLabel {
-    grid-column: 1 / 3;
+    min-width: 0;
+    text-align: center;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -147,6 +148,7 @@
     <span></span><!-- slot: Lists (step 5) -->
   </div>
   <div id="editRow" hidden>
+    <button id="deleteItemBtn" type="button">Delete</button>
     <span id="editLabel"></span>
     <button id="cancelEditBtn" type="button">Cancel</button>
   </div>
@@ -189,6 +191,7 @@ const MSG = {
   storageFailed: 'Storage failed — changes will not be kept.',
   unreadable: 'Saved list could not be read — starting empty.',
   cleared: n => n + (n === 1 ? ' ticked item cleared.' : ' ticked items cleared.'),
+  deleted: name => name + ' deleted.',
 };
 
 // ===== State =====
@@ -209,6 +212,7 @@ const actionsEl = document.getElementById('actions');
 const editRowEl = document.getElementById('editRow');
 const editLabelEl = document.getElementById('editLabel');
 const cancelEditBtn = document.getElementById('cancelEditBtn');
+const deleteItemBtn = document.getElementById('deleteItemBtn');
 
 nameInput.maxLength = SETTINGS.ITEM_NAME_MAX;
 
@@ -428,6 +432,7 @@ function startEdit(item) {
 
 function endEdit() {
   if (!editing) return;
+  cancelConfirm(); // a pending Delete Confirm ends with the edit
   unitSelect.value = editing.unitBefore;
   editing = null;
   nameInput.value = '';
@@ -444,6 +449,22 @@ function endEdit() {
 }
 
 cancelEditBtn.addEventListener('click', endEdit);
+
+// ===== Delete (from the edit row) =====
+// Confirm deletes only the item being edited; unsaved changes in the bar are
+// dropped and editing ends as after Save. Typing does not cancel the Confirm.
+deleteItemBtn.addEventListener('click', () => {
+  if (handleConfirmTap(deleteItemBtn)) return;
+  if (!editing) return;
+  const item = editing.item;
+  startConfirm(deleteItemBtn, () => {
+    if (!editing || editing.item !== item) return;
+    state.current = state.current.filter(it => it !== item);
+    save();
+    endEdit();
+    showMessage(MSG.deleted(item.name));
+  });
+});
 
 // ===== List taps: edit (name) and tick =====
 listEl.addEventListener('click', e => {

@@ -23,6 +23,7 @@ test.describe('Step 3 extra – E9: Save without changes', () => {
   test('only leaves edit mode: no message, no highlight, storage unchanged', async ({ page }) => {
     const before = await h.readStorage(page, 'ShopTicker');
     await h.edit(page, 'Milk');
+    await h.freezeClock(page); // stricter: nothing can time out while checks retry
     await h.saveButton(page).click();
     await expect(h.addButton(page)).toBeVisible();
     await expect(page.getByText(/^Editing: /)).toHaveCount(0);

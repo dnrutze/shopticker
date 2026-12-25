@@ -47,8 +47,10 @@ test.describe('Step 2 – tick and untick', () => {
 
   test('Clear ticked with nothing ticked does nothing and shows no message', async ({ page }) => {
     await seed(page);
+    await h.freezeClock(page); // stricter: nothing can time out while checks retry
     await h.clearTicked(page).click({ force: true });
     await expect(h.clearTicked(page)).toHaveText('Clear ticked');
+    await expect(h.clearTicked(page)).not.toHaveClass(/confirming/);
     await expect(h.message(page)).toHaveText('');
     await h.expectRows(page, START);
   });
@@ -209,15 +211,20 @@ test.describe('Step 2 – Clear ticked with Confirm', () => {
 
   test('unticking during the countdown cancels the Confirm', async ({ page }) => {
     await seedThreeTicked(page);
+    await h.freezeClock(page); // stricter: nothing can time out while checks retry
     await h.clearTicked(page).click();
+    await expect(h.clearTicked(page)).toHaveText('Confirm (5)');
     await h.untick(page, 'Milk');
     await expect(h.clearTicked(page)).toHaveText('Clear ticked');
     await expect(page.locator('#list li.done')).toHaveCount(2);
+    await expect(h.rows(page)).toHaveCount(6);
   });
 
   test('Add during the countdown cancels the Confirm', async ({ page }) => {
     await seedThreeTicked(page);
+    await h.freezeClock(page); // stricter: nothing can time out while checks retry
     await h.clearTicked(page).click();
+    await expect(h.clearTicked(page)).toHaveText('Confirm (5)');
     await h.add(page, 'Salt');
     await expect(h.clearTicked(page)).toHaveText('Clear ticked');
     await expect(h.rows(page)).toHaveCount(7);
