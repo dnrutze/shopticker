@@ -100,7 +100,7 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
 16. Icons: icon-180.png (apple-touch-icon), icon-192.png and icon-512.png (manifest).
 17. Settings block at the top of the script: max quantity 5000, confirm time 5 s, max 3 saved
     lists, list name max 20 characters, item name max 40 characters, message time 3 s,
-    highlight time 1.5 s.
+    highlight time 1.5 s, Confirm tap guard 0.8 s (see 47).
 18. Bottom area, from top to bottom: message line; action row "Delete" · "Clear ticked" ·
     "Lists"; input bar name · quantity · unit (g / ml / pcs) · "Add" at the right end.
 19. Edit: tapping an item's name fills the input bar with that item; "Add" becomes "Save",
@@ -151,10 +151,36 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
 42. When nothing is ticked, "Clear ticked" is greyed out and cannot be tapped; no message.
 43. After Clear ticked, the message "3 ticked items cleared." is shown (one item:
     "1 ticked item cleared.").
-44. Only the tick button ticks or unticks an item; tapping the name does nothing until
-    editing is built (see 19).
+44. Only the tick button ticks or unticks an item; tapping the name starts editing (see 19
+    and 48).
 45. Tick button: unticked = white box with a grey border; ticked = green box with a white ✓.
     Screen readers hear "Tick Milk" or "Untick Milk".
 46. A ticked or unticked row moves to its place without animation or highlight.
-47. Taps on a Confirm button during its first 0.5 s are ignored, so a double tap cannot
+47. Taps on a Confirm button during its first 0.8 s are ignored, so a double tap cannot
     confirm. The 0.8 s is in the settings block.
+48. Edit tap target: the whole name area of a row (everything left of the tick button) is one
+    button, at least 44 px high. Screen readers hear "Edit Milk".
+49. Edit mode fills the name field with the stored name, the quantity field with the stored
+    number (not empty) and the unit with the item's unit.
+50. While editing, the action row is replaced by a row with the text "Editing: Milk" and a
+    "Cancel" button on the right. The input bar keeps its width; "Save" stays at the right
+    end. Clear ticked cannot be tapped during an edit.
+51. The row being edited has a blue outline.
+52. After Save or Cancel the bar returns to add mode: name and quantity empty (grey "1"),
+    and the unit returns to what it was before the edit started.
+53. The Enter/Go key in edit mode works as Save.
+54. A rejected Save stays in edit mode and keeps what was typed; a duplicate highlights the
+    other row.
+55. After Save, the edited row is scrolled into view at its new place and highlighted for
+    1.5 s; no message.
+56. Save with nothing changed only leaves edit mode; no message.
+57. Ticked items can be edited and stay ticked. Tick buttons keep working during an edit;
+    Save does not change an item's tick state.
+58. Tapping another item's name while editing switches to that item; unsaved changes are
+    dropped. Tapping the same name does nothing.
+59. Starting an edit cancels a pending Confirm.
+60. A reload during an edit saves nothing; the app opens in add mode.
+61. Tapping a name puts the cursor in the name field (the iPhone keyboard opens). After Save
+    or Cancel the cursor leaves the field and the keyboard closes (unlike Add, see 29).
+62. Starting delete mode (step 4) ends an edit like Cancel.
+63. A double tap on Cancel must never start or confirm Clear ticked.

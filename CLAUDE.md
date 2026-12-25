@@ -5,7 +5,9 @@
 
 ## Running and testing
 - Desktop: `python3 -m http.server 8000 --bind 127.0.0.1`, then http://localhost:8000 in Firefox.
-- No test suite. After each step, give numbered browser checks; every check that involves a number states the expected value.
+- Automated tests (Playwright, dev tool only; starts its own server on 127.0.0.1:8002): `npx playwright test`
+- Never change or delete a committed test without asking me first.
+- After each step, give numbered checks for what the tests do not cover; every check that involves a number states the expected value.
 
 ## Hard constraints
 - Files: index.html, manifest.json, icon PNGs, and sw.js (last step only). Plain HTML, CSS and JavaScript; no libraries, no build tools.
