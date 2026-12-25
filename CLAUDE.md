@@ -11,6 +11,7 @@
 
 ## Hard constraints
 - Files: index.html, manifest.json, icon PNGs, and sw.js (last step only). Plain HTML, CSS and JavaScript; no libraries, no build tools.
+- Development-only files (not part of the app, never loaded by it): package.json, package-lock.json, playwright.config.js and tests/.
 - All paths relative (./...): the app is served from /shopping-list/ on GitHub Pages.
 - localStorage only inside try/catch, key ShopTicker.
 - Tunable values in one settings block at the top of the script (max quantity 5000, confirm time 5 s, max 3 saved lists, list name max 20 characters).

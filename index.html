@@ -6,6 +6,7 @@
 <title>ShopTicker</title>
 <style>
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; height: 100%; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -34,7 +35,18 @@
     transition: background-color 0.3s;
   }
   #list li.highlight { background: #ffe066; }
-  #list li .name { flex: 1; overflow-wrap: anywhere; }
+  #list li.editing { outline: 2px solid #1565c0; outline-offset: -2px; }
+  #list li .name {
+    flex: 1;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
   #list li.done .name { color: #888; text-decoration: line-through; }
   button { touch-action: manipulation; }
   .tick {
@@ -51,13 +63,22 @@
     padding: 0;
   }
   .tick.on { background: #2e7d32; border-color: #2e7d32; color: #fff; }
-  #actions {
+  #actions, #editRow {
     display: grid;
     grid-template-columns: 1fr 1fr 1fr;
     gap: 6px;
     margin-bottom: 6px;
+    align-items: center;
   }
-  #actions button {
+  #editLabel {
+    grid-column: 1 / 3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #1565c0;
+    font-weight: 600;
+  }
+  #actions button, #editRow button {
     height: 44px;
     font-size: 16px;
     border: 1px solid #aaa;
@@ -116,6 +137,10 @@
     <button id="clearTickedBtn" type="button" disabled>Clear ticked</button>
     <span></span><!-- slot: Lists (step 5) -->
   </div>
+  <div id="editRow" hidden>
+    <span id="editLabel"></span>
+    <button id="cancelEditBtn" type="button">Cancel</button>
+  </div>
   <form id="addForm" autocomplete="off">
     <input id="nameInput" type="text" placeholder="Item" aria-label="Item name" enterkeyhint="go">
     <input id="qtyInput" type="text" inputmode="numeric" placeholder="1" aria-label="Quantity" enterkeyhint="go">
@@ -170,6 +195,11 @@ const nameInput = document.getElementById('nameInput');
 const qtyInput = document.getElementById('qtyInput');
 const unitSelect = document.getElementById('unitSelect');
 const clearTickedBtn = document.getElementById('clearTickedBtn');
+const addBtn = document.getElementById('addBtn');
+const actionsEl = document.getElementById('actions');
+const editRowEl = document.getElementById('editRow');
+const editLabelEl = document.getElementById('editLabel');
+const cancelEditBtn = document.getElementById('cancelEditBtn');
 
 nameInput.maxLength = SETTINGS.ITEM_NAME_MAX;
 
@@ -265,10 +295,13 @@ function render() {
   for (const it of items) {
     const li = document.createElement('li');
     li.dataset.key = nameKey(it.name);
-    const name = document.createElement('span');
+    const name = document.createElement('button');
+    name.type = 'button';
     name.className = 'name';
     name.textContent = it.name + ' — ' + it.qty + ' ' + it.unit; // textContent: no HTML
+    name.setAttribute('aria-label', 'Edit ' + it.name);
     li.appendChild(name);
+    if (editing && editing.item === it) li.classList.add('editing');
     const tick = document.createElement('button');
     tick.type = 'button';
     tick.className = 'tick' + (it.ticked ? ' on' : '');
@@ -349,13 +382,57 @@ function handleConfirmTap(button) {
   return true;
 }
 
-// ===== Ticking =====
+// ===== Editing =====
+// editing = { item, unitBefore }: the item in the bar, and the add-mode unit to
+// restore when the edit ends.
+let editing = null;
+
+function startEdit(item) {
+  if (editing && editing.item === item) return; // same name: nothing happens
+  cancelConfirm();
+  const unitBefore = editing ? editing.unitBefore : unitSelect.value;
+  editing = { item: item, unitBefore: unitBefore };
+  nameInput.value = item.name;
+  qtyInput.value = String(item.qty);
+  unitSelect.value = item.unit;
+  addBtn.textContent = 'Save';
+  editLabelEl.textContent = 'Editing: ' + item.name;
+  actionsEl.hidden = true;
+  editRowEl.hidden = false;
+  render();
+  nameInput.focus();
+}
+
+function endEdit() {
+  if (!editing) return;
+  unitSelect.value = editing.unitBefore;
+  editing = null;
+  nameInput.value = '';
+  qtyInput.value = '';
+  addBtn.textContent = 'Add';
+  editLabelEl.textContent = '';
+  editRowEl.hidden = true;
+  actionsEl.hidden = false;
+  render();
+  // Leave the fields so the iPhone keyboard closes.
+  if (document.activeElement && document.activeElement !== document.body) {
+    document.activeElement.blur();
+  }
+}
+
+cancelEditBtn.addEventListener('click', endEdit);
+
+// ===== List taps: edit (name) and tick =====
 listEl.addEventListener('click', e => {
-  const tick = e.target.closest('.tick');
-  if (!tick) return;
-  const key = tick.closest('li').dataset.key;
+  const target = e.target.closest('.name, .tick');
+  if (!target) return;
+  const key = target.closest('li').dataset.key;
   const item = state.current.find(it => nameKey(it.name) === key);
   if (!item) return;
+  if (target.classList.contains('name')) {
+    startEdit(item);
+    return;
+  }
   cancelConfirm();
   item.ticked = !item.ticked;
   save();
@@ -374,31 +451,54 @@ clearTickedBtn.addEventListener('click', () => {
   });
 });
 
-// ===== Adding =====
-form.addEventListener('submit', e => {
-  e.preventDefault();
-  cancelConfirm();
+// ===== Reading the bar (shared by Add and Save) =====
+// Returns { name, qty, unit }, or null after showing the reason. skipItem is the
+// item being edited: it is never a duplicate of itself.
+function readBar(skipItem) {
   const name = normalizeName(nameInput.value);
   if (name === '') {
     showMessage(MSG.emptyName);
     nameInput.focus();
-    return;
+    return null;
   }
-  const existing = state.current.find(it => nameKey(it.name) === nameKey(name));
+  const existing = state.current.find(it => it !== skipItem && nameKey(it.name) === nameKey(name));
   if (existing) {
     showMessage(MSG.duplicate(existing.name));
     highlightRow(nameKey(existing.name));
     nameInput.focus();
-    return;
+    return null;
   }
   const qty = parseQty(qtyInput.value);
   if (qty === null) {
     showMessage(MSG.badQty);
     qtyInput.focus();
+    return null;
+  }
+  return { name: name, qty: qty, unit: unitSelect.value };
+}
+
+// ===== Add / Save =====
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  cancelConfirm();
+  const values = readBar(editing ? editing.item : null);
+  if (!values) return;
+
+  if (editing) {
+    const item = editing.item;
+    const changed = item.name !== values.name || item.qty !== values.qty || item.unit !== values.unit;
+    if (changed) {
+      item.name = values.name;
+      item.qty = values.qty;
+      item.unit = values.unit;
+      save();
+    }
+    endEdit();
+    if (changed) highlightRow(nameKey(item.name));
     return;
   }
 
-  state.current.push({ name: name, qty: qty, unit: unitSelect.value, ticked: false });
+  state.current.push({ name: values.name, qty: values.qty, unit: values.unit, ticked: false });
   save();
   render();
 
