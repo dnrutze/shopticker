@@ -113,7 +113,8 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
     are greyed and struck through.
 23. Both storage messages ("Storage failed …" and "Saved list could not be read …") stay
     visible until the next successful save.
-24. The input bar is moved above the iOS keyboard with window.visualViewport.
+24. The bottom part (action row or edit row, and the input bar) is moved above the iOS
+    keyboard with window.visualViewport (see 65).
 25. Icons are made with a small Python script using only the standard library; the script is
     not part of the project. Design: white check mark on a green square.
 26. Overwriting a saved list keeps its original spelling ("Weekly" stays "Weekly" when saved
@@ -180,7 +181,20 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
     dropped. Tapping the same name does nothing.
 59. Starting an edit cancels a pending Confirm.
 60. A reload during an edit saves nothing; the app opens in add mode.
-61. Tapping a name puts the cursor in the name field (the iPhone keyboard opens). After Save
-    or Cancel the cursor leaves the field and the keyboard closes (unlike Add, see 29).
+61. Tapping a name puts the cursor in the quantity field with its value selected (the iPhone
+    keyboard opens; see 68). After Save or Cancel the cursor leaves the field and the
+    keyboard closes (unlike Add, see 29).
 62. Starting delete mode (step 4) ends an edit like Cancel.
 63. A double tap on Cancel must never start or confirm Clear ticked.
+64. The page itself does not scroll. The list scrolls in its own area at the top; the action
+    row or edit row and the input bar always stay visible at the bottom.
+65. When the iPhone keyboard is open, the bottom part sits directly above it and the list
+    area shrinks to fit. Safari does not resize the page for the keyboard, so this is handled
+    explicitly with window.visualViewport. When the keyboard closes, the layout returns to
+    normal.
+66. After every Add or Save, the added or saved row is visible inside the list area, also when
+    the list was empty before and while the keyboard is open.
+67. Tapping the quantity field selects its whole value, so typing replaces it. This must also
+    work in iOS Safari, where a selection made on focus can be lost when the tap ends.
+68. Starting an edit puts the cursor in the quantity field with its value selected, not in the
+    name field (replaces the cursor part of 61's earlier wording).

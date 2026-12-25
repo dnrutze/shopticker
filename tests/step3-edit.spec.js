@@ -54,7 +54,9 @@ test.describe('Step 3 – edit an item', () => {
     await expect(h.cancelButton(page)).toBeVisible();
     await expect(h.clearTicked(page)).toBeHidden();
     await expect(h.row(page, 'Milk')).toHaveClass(/editing/);
-    await expect(h.nameField(page)).toBeFocused();
+    await expect(h.qtyField(page)).toBeFocused(); // SPEC 68 (F5)
+    await expect.poll(() => h.qtyField(page).evaluate(el => [el.selectionStart, el.selectionEnd]))
+      .toEqual([0, 1]);
     await expect(h.rows(page)).toHaveCount(6);
   });
 

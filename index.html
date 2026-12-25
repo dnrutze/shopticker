@@ -7,7 +7,10 @@
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  html, body { margin: 0; height: 100%; }
+  /* The page never scrolls: the body is pinned to the visible screen (the
+     script fits it to window.visualViewport when the keyboard opens), and only
+     the list scrolls inside it. */
+  html, body { margin: 0; height: 100%; overflow: hidden; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 17px;
@@ -15,11 +18,17 @@
     color: #222;
     display: flex;
     flex-direction: column;
-    height: 100dvh;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 100%;
   }
   #list {
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
     margin: 0;
     padding: 8px;
     list-style: none;
@@ -318,10 +327,24 @@ function render() {
   }
 }
 
-function highlightRow(key) {
+// Scrolls only the list area (never the page) so the row is fully visible.
+function scrollRowIntoView(key) {
   const row = Array.from(listEl.children).find(li => li.dataset.key === key);
+  if (!row) return null;
+  const area = listEl.getBoundingClientRect();
+  const r = row.getBoundingClientRect();
+  const pad = 8; // the list's own padding
+  if (r.top < area.top + pad) {
+    listEl.scrollTop -= area.top + pad - r.top;
+  } else if (r.bottom > area.bottom - pad) {
+    listEl.scrollTop += r.bottom - (area.bottom - pad);
+  }
+  return row;
+}
+
+function highlightRow(key) {
+  const row = scrollRowIntoView(key);
   if (!row) return;
-  row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   row.classList.add('highlight');
   setTimeout(() => row.classList.remove('highlight'), SETTINGS.HIGHLIGHT_MS);
 }
@@ -400,7 +423,7 @@ function startEdit(item) {
   actionsEl.hidden = true;
   editRowEl.hidden = false;
   render();
-  nameInput.focus();
+  qtyInput.focus(); // the focus handler selects the value
 }
 
 function endEdit() {
@@ -495,12 +518,14 @@ form.addEventListener('submit', e => {
     }
     endEdit();
     if (changed) highlightRow(nameKey(item.name));
+    else scrollRowIntoView(nameKey(item.name));
     return;
   }
 
   state.current.push({ name: values.name, qty: values.qty, unit: values.unit, ticked: false });
   save();
   render();
+  scrollRowIntoView(nameKey(values.name));
 
   // Empty name and quantity (placeholder shows 1); the unit stays as last used.
   nameInput.value = '';
@@ -508,9 +533,37 @@ form.addEventListener('submit', e => {
   nameInput.focus();
 });
 
+// ===== Quantity field: a tap selects the whole value =====
+// select() on focus alone is not enough: desktop browsers and iOS Safari can
+// drop the selection when the tap or click ends. So the end of the tap is
+// cancelled (mouseup) and the value is selected again on click.
+function selectQty() {
+  qtyInput.setSelectionRange(0, qtyInput.value.length);
+}
+qtyInput.addEventListener('focus', selectQty);
+qtyInput.addEventListener('mouseup', e => e.preventDefault());
+qtyInput.addEventListener('click', selectQty);
+
+// ===== Keyboard: fit the page to the visible screen =====
+// iOS Safari does not resize the page when the keyboard opens; it only makes
+// window.visualViewport smaller (and may shift it down). The body is pinned to
+// the visual viewport, so the bottom part sits on the keyboard and the list
+// area shrinks. When the keyboard closes, the body is full height again.
+function fitToVisualViewport() {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  document.body.style.top = vv.offsetTop + 'px';
+  document.body.style.height = vv.height + 'px';
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', fitToVisualViewport);
+  window.visualViewport.addEventListener('scroll', fitToVisualViewport);
+}
+
 // ===== Start =====
 load();
 render();
+fitToVisualViewport();
 </script>
 </body>
 </html>
