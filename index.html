@@ -124,7 +124,11 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  #savedLists .loadBtn { min-width: 88px; }
+  /* Room for 3 rows is always kept, so deleting a saved list never moves the
+     item list (a second tap then cannot land on an item). */
+  #savedArea { min-height: calc(3 * 44px + 2 * 6px); }
+  #savedLists .loadBtn, #savedLists .deleteBtn { min-width: 88px; flex: none; }
+  #savedLists .deleteBtn { margin-right: 18px; } /* 18 + 6 gap = 24 px before Load */
   #noSaved { margin: 0; color: #777; text-align: center; }
   #panelActions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
   #saveListForm { display: flex; gap: 6px; }
@@ -193,8 +197,10 @@
     <button id="cancelEditBtn" type="button">Cancel</button>
   </div>
   <div id="panel" hidden>
-    <ul id="savedLists"></ul>
-    <p id="noSaved" hidden>No saved lists.</p>
+    <div id="savedArea">
+      <ul id="savedLists"></ul>
+      <p id="noSaved" hidden>No saved lists.</p>
+    </div>
     <div id="panelActions">
       <button id="clearListBtn" type="button">Clear list</button>
       <span></span>
@@ -227,7 +233,7 @@ const SETTINGS = {
   MAX_QTY: 5000,
   CONFIRM_MS: 5000,
   CONFIRM_GUARD_MS: 800, // taps on a new Confirm button are ignored this long
-  BOTTOM_GUARD_MS: 800,  // after a tap changes the bottom part, its buttons wait this long
+  BOTTOM_GUARD_MS: 500,  // after a tap changes the bottom part, its buttons wait this long
   MAX_SAVED: 3,
   LIST_NAME_MAX: 20,
   ITEM_NAME_MAX: 40,
@@ -252,7 +258,7 @@ const MSG = {
   listCleared: 'List cleared.',
   noListName: 'Please enter a list name.',
   emptyList: 'Your list is empty — nothing to save.',
-  full: 'You already have ' + SETTINGS.MAX_SAVED + ' saved lists. Use an existing name to replace one.',
+  full: 'You already have ' + SETTINGS.MAX_SAVED + ' saved lists. Delete one, or use an existing name to replace it.',
 };
 
 // ===== State =====
@@ -534,6 +540,12 @@ function setMode(next) {
   bottomGuardUntil = tappedBottomButton ? Date.now() + SETTINGS.BOTTOM_GUARD_MS : 0;
 }
 
+// For a tap that changes the bottom part without changing the mode (deleting a
+// saved list moves the rows below it up).
+function startBottomGuard() {
+  if (tappedBottomButton) bottomGuardUntil = Date.now() + SETTINGS.BOTTOM_GUARD_MS;
+}
+
 document.addEventListener('click', e => {
   const button = e.target.closest ? e.target.closest('button') : null;
   if (button && button.closest('#actions, #editRow, #panel') && Date.now() < bottomGuardUntil) {
@@ -666,6 +678,12 @@ function renderPanel() {
     const n = l.items.length;
     name.textContent = l.name + ' · ' + n + (n === 1 ? ' item' : ' items');
     li.appendChild(name);
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'deleteBtn';
+    del.textContent = 'Delete';
+    del.dataset.key = nameKey(l.name);
+    li.appendChild(del);
     const load = document.createElement('button');
     load.type = 'button';
     load.className = 'loadBtn';
@@ -730,17 +748,25 @@ saveListForm.addEventListener('submit', e => {
   showMessage(MSG.savedAs(name));
 });
 
-// Typing a different name cancels a pending overwrite Confirm.
-listNameInput.addEventListener('input', () => {
-  if (confirmState && confirmState.button === saveListBtn) cancelConfirm();
-});
+// Typing in the list-name field cancels any pending Confirm (SPEC 87).
+listNameInput.addEventListener('input', cancelConfirm);
 
 savedListsEl.addEventListener('click', e => {
-  const button = e.target.closest('.loadBtn');
+  const button = e.target.closest('.loadBtn, .deleteBtn');
   if (!button) return;
   if (handleConfirmTap(button)) return;
   const list = state.saved.find(l => nameKey(l.name) === button.dataset.key);
   if (!list) return;
+  if (button.classList.contains('deleteBtn')) {
+    startConfirm(button, () => {
+      state.saved = state.saved.filter(l => l !== list);
+      save();
+      renderPanel();
+      startBottomGuard(); // the rows below have moved up under the finger
+      showMessage(MSG.deleted(list.name));
+    });
+    return;
+  }
   const load = () => {
     state.current = copyItems(list.items);
     save();

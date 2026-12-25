@@ -15,7 +15,7 @@ const MSG = {
   cleared: 'List cleared.',
   noName: 'Please enter a list name.',
   emptyList: 'Your list is empty — nothing to save.',
-  full: 'You already have 3 saved lists. Use an existing name to replace one.',
+  full: 'You already have 3 saved lists. Delete one, or use an existing name to replace it.',
   savedUnreadable: 'Saved lists could not be read — a backup was kept.',
 };
 

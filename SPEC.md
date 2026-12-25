@@ -42,8 +42,8 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
 - When saving a list under an existing name, a Confirm button appears for 5 s.
 - Saved list names are unique, ignoring capitals ("Weekly" = "weekly"), max 20 characters.
 - Saved lists include the tick state of each item.
-- Up to 3 lists can be saved; saved lists can be deleted (step 5b). Saving a 4th list under a
-  new name is refused for now (see 83); whether a chooser replaces this is decided in 5b.
+- Up to 3 lists can be saved; saved lists can be deleted (see 86). Saving a 4th list under a
+  new name is refused (see 83); there is no chooser.
 
 ## Constraints
 - Plain HTML, CSS and JavaScript; no libraries or build tools.
@@ -77,8 +77,8 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
    names the feature.
 2. "Clear ticked" shows a Confirm button for 5 s; nothing is cleared without Confirm.
 3. There is no delete mode. An item is deleted from its edit row (see 69–75).
-4. Deleting a saved list shows a Confirm button for 5 s.
-5. (Open, decided in step 5b) A chooser for the 4th list. Until then 83 applies.
+4. Deleting a saved list shows a Confirm button for 5 s (see 86–88).
+5. There is no chooser for a 4th list; 83 applies.
 6. Saving under an existing name when 3 lists are saved overwrites that list (with the 5 s
    Confirm); the app does not ask which list to delete.
 7. Saved-list names are normalised like item names (trimmed, double spaces become one); the
@@ -101,13 +101,13 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
 16. Icons: icon-180.png (apple-touch-icon), icon-192.png and icon-512.png (manifest).
 17. Settings block at the top of the script: max quantity 5000, confirm time 5 s, max 3 saved
     lists, list name max 20 characters, item name max 40 characters, message time 3 s,
-    highlight time 1.5 s, Confirm tap guard 0.8 s (see 47).
+    highlight time 1.5 s, Confirm tap guard 0.8 s (see 47), bottom-part guard 0.5 s (see 80).
 18. Bottom area, from top to bottom: message line; action row (empty) · "Clear ticked" ·
     "Lists", or the edit row while editing (see 50), or the Lists panel (see 78); input bar name · quantity · unit (g / ml / pcs) · "Add" at the right end.
 19. Edit: tapping an item's name fills the input bar with that item; "Add" becomes "Save",
     and a "Cancel" button appears. The same rules as for adding apply.
-20. "Lists" opens the Lists panel at the bottom (see 78): the saved lists (each with "Load";
-    "Delete" follows in step 5b), "Clear list", "Close", and a list-name field with "Save".
+20. "Lists" opens the Lists panel at the bottom (see 78): the saved lists (each with "Delete"
+    and "Load"), "Clear list", "Close", and a list-name field with "Save".
 21. Confirm pattern: the pressed button is replaced by a red "Confirm (5)" that counts down.
     Only one Confirm is active at a time; starting another action cancels the old one.
 22. Row display: "Milk — 2 pcs" with a 44 × 44 px tick button (✓) on the right; ticked rows
@@ -144,7 +144,8 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
     - "<name> deleted." (with the stored name of the deleted item, see 71)
     - Lists panel: "Saved as <list>.", "<list> loaded.", "List cleared.",
       "Please enter a list name.", "Your list is empty — nothing to save.",
-      "You already have 3 saved lists. Use an existing name to replace one." (see 82–84)
+      "You already have 3 saved lists. Delete one, or use an existing name to replace it.",
+      "<list> deleted." (see 82–86)
 36. An empty list shows the text "Your list is empty."
 37. If any entry in the stored current list is invalid, the whole stored list counts as
     unreadable. Saved lists are checked separately (see 77).
@@ -234,18 +235,20 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
     change. If the current list is unreadable, 15 applies.
 78. Lists panel: while it is open it replaces the action row (or edit row) and the input bar;
     the message line stays above it and the item list stays visible above. From top to
-    bottom: saved lists (A–Z ignoring case, each row "<name> · <n> items" and "Load"; "No
+    bottom: saved lists (A–Z ignoring case, each row "<name> · <n> items", "Delete" and "Load"; "No
     saved lists." when there are none), "Clear list" · "Close", list-name field · "Save" at
     the right end. Opening it ends a running edit like Cancel, cancels a pending Confirm,
     leaves the cursor nowhere (keyboard closed) and empties the list-name field. Tapping an
     item name while it is open closes it and starts the edit. Close cancels a pending Confirm.
 79. The panel must fit in about 365 px of visible height (iPhone 14 Pro, keyboard open): its
     name field, "Save" and "Close" visible, with at least one saved-list row above them, also
-    with 3 saved lists of 20-character names. All its buttons are at least 44 × 44.
+    with 3 saved lists of 20-character names and their Delete buttons. All its buttons are at
+    least 44 × 44.
 80. Bottom-part guard: when a tap on a button in the bottom part changes the bottom part
     (action row ↔ edit row ↔ panel), taps on the buttons of the action row, edit row and panel
-    are ignored for 0.8 s. It never blocks the input bar or the list rows, and tapping an
-    item name does not start it. The separate 0.8 s guard on Confirm buttons (47) stays.
+    are ignored for 0.5 s (its own value in the settings block). It never blocks the input
+    bar or the list rows, and tapping an item name does not start it. The separate 0.8 s
+    guard on Confirm buttons (47) stays.
 81. Load replaces the current list immediately and restores the saved ticks. Exception: if
     the current list is not empty and differs from every saved list in names, quantities or
     units (ticks ignored), "Load" uses the 5 s Confirm pattern. After a Load the panel
@@ -254,12 +257,23 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
     is empty — nothing to save."; a new name → saved, "Saved as <list>.", the panel stays
     open and the name field is emptied; an existing name (ignoring case) → "Save" uses the
     5 s Confirm pattern, Confirm overwrites and keeps the original spelling (26). Typing in
-    the list-name field cancels a pending overwrite Confirm. Enter/Go in the field works as
+    the list-name field cancels a pending Confirm (see 87). Enter/Go in the field works as
     Save.
-83. Saving a 4th list under a new name is refused with "You already have 3 saved lists. Use
-    an existing name to replace one." Overwriting an existing name still works with 3 lists.
+83. Saving a 4th list under a new name is refused with "You already have 3 saved lists. Delete
+    one, or use an existing name to replace it." Overwriting an existing name still works with
+    3 lists. After a saved list is deleted, a new list can be saved.
 84. "Clear list" uses the 5 s Confirm pattern; it is greyed out when the current list is empty.
     Confirm empties the current list (saved lists stay), closes the panel and shows "List
     cleared."
 85. Every Confirm button is visibly red (red background, white text), wherever it is: action
     row, edit row and panel.
+86. Each saved-list row shows its name, then "Delete", then "Load" on the right, with clear
+    space between Delete and Load. Delete uses the Confirm pattern (red, 5 s, 0.8 s guard).
+    Confirm deletes only that saved list and saves; the message is "<list> deleted." with the
+    stored name; the panel stays open; the current list does not change.
+87. Only one Confirm runs at a time. A pending Confirm in the panel is cancelled by Load,
+    Save, Clear list, Delete on another list, Close, typing in the list-name field and a
+    reload.
+88. A double tap on Delete or on its Confirm never deletes a second list and never triggers
+    Load, also when the rows move afterwards: deleting a saved list starts the bottom-part
+    guard (80).
