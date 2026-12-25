@@ -117,7 +117,9 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
 24. The bottom part (action row or edit row, and the input bar) is moved above the iOS
     keyboard with window.visualViewport (see 65).
 25. Icons are made with a small Python script using only the standard library; the script is
-    not part of the project. Design: white check mark on a green square.
+    not part of the project. Design: a white cog with 8 clear square teeth and a round hole in
+    the centre, on the app's green #2e7d32. Each icon is an opaque full square; the cog stays
+    well inside it, so the rounded corners iOS adds never touch it.
 26. Overwriting a saved list keeps its original spelling ("Weekly" stays "Weekly" when saved
     again as "weekly").
 27. The order of items in the stored data does not matter; the sort is applied on every
@@ -224,7 +226,8 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
 76. Open point for Step 6: in Safari on the iPhone, after tapping Add the text cursor is drawn
     below the name field; it moves into the field when the field is tapped. A first fix (not
     calling focus() again when the name field already has focus) did not help on the iPhone
-    and was undone.
+    and was undone. Step 6 retest: the fault did not occur in four test copies, including an
+    unchanged control, or in the real app. No cursor change was made.
 77. Storage of saved lists: in ShopTicker, "saved" is a list of {name, items}; items have the
     same form as the current list, ticks included. Data without "saved" or with saved: []
     keeps working. "saved" is checked on its own (an array of at most 3 lists, each with a
@@ -277,3 +280,17 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
 88. A double tap on Delete or on its Confirm never deletes a second list and never triggers
     Load, also when the rows move afterwards: deleting a saved list starts the bottom-part
     guard (80).
+89. manifest.json: name and short_name "ShopTicker" (the name under the icon), start_url
+    "./", scope "./", display "standalone", background_color and theme_color #f4f4f4 (the app
+    background), icons icon-192.png and icon-512.png (PNG, purpose "any").
+90. The page head links ./manifest.json, ./icon-180.png as apple-touch-icon and
+    ./icon-192.png as icon, and has the meta tags apple-mobile-web-app-capable and
+    mobile-web-app-capable "yes", apple-mobile-web-app-title "ShopTicker",
+    apple-mobile-web-app-status-bar-style "default" and theme-color #f4f4f4.
+91. Safe areas apply only in the installed app (started from the home screen). There the
+    bottom part keeps at least the home-indicator height (safe-area-inset-bottom) below the
+    input bar while the keyboard is closed, and 8 px while it is open; the left and right
+    edges keep the safe-area insets. The viewport meta tag needs viewport-fit=cover for this.
+    In a normal Safari tab the layout does not change.
+92. The keyboard counts as open while the visible height is below 85 % of the window height
+    (a value in the settings block).

@@ -47,7 +47,7 @@ async function seed(page) {
   await h.expectRows(page, START);
 }
 
-// Opens the panel and waits past the 0.8 s bottom-part guard.
+// Opens the panel and waits past the 0.5 s bottom-part guard.
 async function openLists(page) {
   await listsButton(page).click();
   await expect(panel(page)).toBeVisible();
@@ -505,7 +505,7 @@ test.describe('L2 – bottom-part guard', () => {
     await expect(h.clearTicked(page)).toHaveText('Clear ticked');
   });
 
-  test('Save in the input bar (a tap) starts the guard; it ends after 0.8 s', async ({ page }) => {
+  test('Save in the input bar (a tap) starts the guard; it ends after 0.5 s', async ({ page }) => {
     await seed(page);
     await h.edit(page, 'Milk');
     await h.qtyField(page).fill('2');

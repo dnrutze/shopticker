@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ShopTicker</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ShopTicker">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f4f4f4">
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -153,6 +161,21 @@
     border-top: 1px solid #ccc;
     padding: 6px 8px 8px;
   }
+  /* Safe areas (SPEC 91): only in the installed app, where the "standalone"
+     class is set. They need viewport-fit=cover in the viewport meta tag. In a
+     normal Safari tab nothing here applies. */
+  :root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+  }
+  .standalone body {
+    padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+  }
+  .standalone #bottom { padding-bottom: max(8px, var(--safe-bottom)); }
+  /* With the keyboard open the bar sits on the keyboard: no home-indicator space. */
+  .standalone.kb-open #bottom { padding-bottom: 8px; }
   #message {
     min-height: 22px;
     margin: 0 0 6px;
@@ -239,6 +262,7 @@ const SETTINGS = {
   ITEM_NAME_MAX: 40,
   MSG_MS: 3000,
   HIGHLIGHT_MS: 1500,
+  KEYBOARD_OPEN_RATIO: 0.85, // keyboard counts as open below 85 % of the window height
   UNITS: ['g', 'ml', 'pcs'],
   DEFAULT_QTY: 1,
   DEFAULT_UNIT: 'pcs',
@@ -874,7 +898,14 @@ function fitToVisualViewport() {
   if (!vv) return;
   document.body.style.top = vv.offsetTop + 'px';
   document.body.style.height = vv.height + 'px';
+  document.documentElement.classList.toggle('kb-open',
+    vv.height < window.innerHeight * SETTINGS.KEYBOARD_OPEN_RATIO);
 }
+
+// Started from the home screen (installed app)? Only then do safe areas apply.
+const standalone = window.navigator.standalone === true ||
+  (!!window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+document.documentElement.classList.toggle('standalone', standalone);
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', fitToVisualViewport);
   window.visualViewport.addEventListener('scroll', fitToVisualViewport);
