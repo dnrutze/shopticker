@@ -88,7 +88,7 @@
     color: #1565c0;
     font-weight: 600;
   }
-  #actions button, #editRow button {
+  #actions button, #editRow button, #panel button {
     height: 44px;
     font-size: 16px;
     border: 1px solid #aaa;
@@ -96,14 +96,54 @@
     background: #fff;
     color: #222;
   }
-  #actions button:disabled { opacity: 0.4; }
-  #actions button.confirming {
+  #bottom button:disabled { opacity: 0.4; }
+  /* One rule for every Confirm button in the bottom part. It must be more
+     specific than "#editRow button" / "#panel button", or the button keeps its
+     white background (the Step 4 Delete bug). */
+  #bottom button.confirming {
     background: #c62828;
     border-color: #c62828;
     color: #fff;
     font-weight: 600;
   }
   #empty { padding: 24px; text-align: center; color: #777; }
+  #panel { display: flex; flex-direction: column; gap: 6px; }
+  #savedLists {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  #savedLists li { display: flex; align-items: center; gap: 6px; min-height: 44px; }
+  #savedLists .savedName {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #savedLists .loadBtn { min-width: 88px; }
+  #noSaved { margin: 0; color: #777; text-align: center; }
+  #panelActions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  #saveListForm { display: flex; gap: 6px; }
+  #listNameInput {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    font-size: 17px;
+    border: 1px solid #aaa;
+    border-radius: 8px;
+    padding: 0 8px;
+  }
+  #saveListBtn:not(.confirming) { /* green, but red while it is a Confirm */
+    min-width: 64px;
+    background: #2e7d32;
+    border-color: #2e7d32;
+    color: #fff;
+    font-weight: 600;
+  }
   #bottom {
     background: #fff;
     border-top: 1px solid #ccc;
@@ -143,14 +183,27 @@
 <div id="bottom">
   <p id="message" role="status" aria-live="polite"></p>
   <div id="actions">
-    <span></span><!-- slot: Delete (step 4) -->
+    <span></span><!-- left slot stays empty (SPEC 39) -->
     <button id="clearTickedBtn" type="button" disabled>Clear ticked</button>
-    <span></span><!-- slot: Lists (step 5) -->
+    <button id="listsBtn" type="button">Lists</button>
   </div>
   <div id="editRow" hidden>
     <button id="deleteItemBtn" type="button">Delete</button>
     <span id="editLabel"></span>
     <button id="cancelEditBtn" type="button">Cancel</button>
+  </div>
+  <div id="panel" hidden>
+    <ul id="savedLists"></ul>
+    <p id="noSaved" hidden>No saved lists.</p>
+    <div id="panelActions">
+      <button id="clearListBtn" type="button">Clear list</button>
+      <span></span>
+      <button id="closePanelBtn" type="button">Close</button>
+    </div>
+    <form id="saveListForm" autocomplete="off">
+      <input id="listNameInput" type="text" placeholder="List name" aria-label="List name" enterkeyhint="go">
+      <button id="saveListBtn" type="submit">Save</button>
+    </form>
   </div>
   <form id="addForm" autocomplete="off">
     <input id="nameInput" type="text" placeholder="Item" aria-label="Item name" enterkeyhint="go">
@@ -174,8 +227,9 @@ const SETTINGS = {
   MAX_QTY: 5000,
   CONFIRM_MS: 5000,
   CONFIRM_GUARD_MS: 800, // taps on a new Confirm button are ignored this long
-  MAX_SAVED: 3,          // used from step 5 on
-  LIST_NAME_MAX: 20,     // used from step 5 on
+  BOTTOM_GUARD_MS: 800,  // after a tap changes the bottom part, its buttons wait this long
+  MAX_SAVED: 3,
+  LIST_NAME_MAX: 20,
   ITEM_NAME_MAX: 40,
   MSG_MS: 3000,
   HIGHLIGHT_MS: 1500,
@@ -192,6 +246,13 @@ const MSG = {
   unreadable: 'Saved list could not be read — starting empty.',
   cleared: n => n + (n === 1 ? ' ticked item cleared.' : ' ticked items cleared.'),
   deleted: name => name + ' deleted.',
+  savedUnreadable: 'Saved lists could not be read — a backup was kept.',
+  savedAs: name => 'Saved as ' + name + '.',
+  loaded: name => name + ' loaded.',
+  listCleared: 'List cleared.',
+  noListName: 'Please enter a list name.',
+  emptyList: 'Your list is empty — nothing to save.',
+  full: 'You already have ' + SETTINGS.MAX_SAVED + ' saved lists. Use an existing name to replace one.',
 };
 
 // ===== State =====
@@ -213,8 +274,19 @@ const editRowEl = document.getElementById('editRow');
 const editLabelEl = document.getElementById('editLabel');
 const cancelEditBtn = document.getElementById('cancelEditBtn');
 const deleteItemBtn = document.getElementById('deleteItemBtn');
+const bottomEl = document.getElementById('bottom');
+const listsBtn = document.getElementById('listsBtn');
+const panelEl = document.getElementById('panel');
+const savedListsEl = document.getElementById('savedLists');
+const noSavedEl = document.getElementById('noSaved');
+const clearListBtn = document.getElementById('clearListBtn');
+const closePanelBtn = document.getElementById('closePanelBtn');
+const saveListForm = document.getElementById('saveListForm');
+const listNameInput = document.getElementById('listNameInput');
+const saveListBtn = document.getElementById('saveListBtn');
 
 nameInput.maxLength = SETTINGS.ITEM_NAME_MAX;
+listNameInput.maxLength = SETTINGS.LIST_NAME_MAX;
 
 // ===== Messages =====
 // A sticky message (storage problems) stays until the next successful save.
@@ -252,16 +324,34 @@ function isValidItem(it) {
     typeof it.ticked === 'boolean';
 }
 
+function isValidSavedList(l) {
+  if (!l || typeof l !== 'object' || typeof l.name !== 'string') return false;
+  const name = normalizeName(l.name);
+  return name !== '' && name.length <= SETTINGS.LIST_NAME_MAX &&
+    Array.isArray(l.items) && l.items.every(isValidItem);
+}
+
+function savedListsValid(saved) {
+  if (!Array.isArray(saved) || saved.length > SETTINGS.MAX_SAVED) return false;
+  if (!saved.every(isValidSavedList)) return false;
+  const keys = saved.map(l => nameKey(l.name));
+  return new Set(keys).size === keys.length;
+}
+
+// Throws if the current list cannot be read. Saved lists are checked on their
+// own: if only they are broken, the current list is still used (savedOk false).
 function parseStored(text) {
   const data = JSON.parse(text); // throws on broken JSON
-  if (!data || typeof data !== 'object' || !Array.isArray(data.current)) {
+  if (!data || typeof data !== 'object' || !Array.isArray(data.current) ||
+      !data.current.every(isValidItem)) {
     throw new Error('wrong shape');
   }
   const saved = data.saved === undefined ? [] : data.saved;
-  if (!Array.isArray(saved) || !data.current.every(isValidItem)) {
-    throw new Error('wrong shape');
-  }
-  return { version: 1, current: data.current, saved: saved };
+  const savedOk = savedListsValid(saved);
+  return {
+    state: { version: 1, current: data.current, saved: savedOk ? saved : [] },
+    savedOk: savedOk,
+  };
 }
 
 function load() {
@@ -274,8 +364,9 @@ function load() {
   }
   if (text === null) return; // first visit
 
+  let parsed;
   try {
-    state = parseStored(text);
+    parsed = parseStored(text);
   } catch (e) {
     try {
       localStorage.setItem(SETTINGS.BACKUP_KEY, text);
@@ -283,6 +374,16 @@ function load() {
       // backup failed too; the message below still tells the user
     }
     setSticky(MSG.unreadable);
+    return;
+  }
+  state = parsed.state;
+  if (!parsed.savedOk) {
+    try {
+      localStorage.setItem(SETTINGS.BACKUP_KEY, text);
+    } catch (e2) {
+      // backup failed too; the message below still tells the user
+    }
+    setSticky(MSG.savedUnreadable);
   }
 }
 
@@ -328,6 +429,7 @@ function render() {
   emptyEl.hidden = items.length > 0;
   if (!confirmState) {
     clearTickedBtn.disabled = !state.current.some(it => it.ticked);
+    clearListBtn.disabled = state.current.length === 0;
   }
 }
 
@@ -409,6 +511,41 @@ function handleConfirmTap(button) {
   return true;
 }
 
+// ===== Bottom part: action row, edit row or Lists panel =====
+// L2 guard: when a tap on a button in the bottom part changes the bottom part,
+// the buttons of the action row, edit row and panel ignore taps for
+// BOTTOM_GUARD_MS, so a double tap cannot hit the button that appears under the
+// finger. It never blocks the input bar or the list rows; a tap on an item name
+// (in the list) does not start it, and neither does the Enter key.
+let mode = 'actions';
+let tappedBottomButton = null; // the bottom-part button of the current tap, if any
+let bottomGuardUntil = 0;
+
+function setMode(next) {
+  if (next === mode) return;
+  mode = next;
+  actionsEl.hidden = next !== 'actions';
+  editRowEl.hidden = next !== 'edit';
+  panelEl.hidden = next !== 'panel';
+  form.hidden = next === 'panel';
+  // A change made by a bottom-part button tap starts the guard; any other change
+  // (an item-name tap, the Enter key) ends a guard that is still running, because
+  // the row it protected is gone.
+  bottomGuardUntil = tappedBottomButton ? Date.now() + SETTINGS.BOTTOM_GUARD_MS : 0;
+}
+
+document.addEventListener('click', e => {
+  const button = e.target.closest ? e.target.closest('button') : null;
+  if (button && button.closest('#actions, #editRow, #panel') && Date.now() < bottomGuardUntil) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    tappedBottomButton = null;
+    return;
+  }
+  tappedBottomButton = button && bottomEl.contains(button) ? button : null;
+}, true);
+document.addEventListener('keydown', () => { tappedBottomButton = null; }, true);
+
 // ===== Editing =====
 // editing = { item, unitBefore }: the item in the bar, and the add-mode unit to
 // restore when the edit ends.
@@ -424,8 +561,7 @@ function startEdit(item) {
   unitSelect.value = item.unit;
   addBtn.textContent = 'Save';
   editLabelEl.textContent = 'Editing: ' + item.name;
-  actionsEl.hidden = true;
-  editRowEl.hidden = false;
+  setMode('edit'); // also closes the Lists panel if it was open
   render();
   qtyInput.focus(); // the focus handler selects the value
 }
@@ -439,8 +575,7 @@ function endEdit() {
   qtyInput.value = '';
   addBtn.textContent = 'Add';
   editLabelEl.textContent = '';
-  editRowEl.hidden = true;
-  actionsEl.hidden = false;
+  setMode('actions');
   render();
   // Leave the fields so the iPhone keyboard closes.
   if (document.activeElement && document.activeElement !== document.body) {
@@ -492,6 +627,144 @@ clearTickedBtn.addEventListener('click', () => {
     save();
     render();
     showMessage(MSG.cleared(count));
+  });
+});
+
+// ===== Lists panel =====
+function copyItems(items) {
+  return items.map(it => ({ name: it.name, qty: it.qty, unit: it.unit, ticked: it.ticked }));
+}
+
+// Same names (ignoring case), quantities and units; ticks and order ignored.
+function sameContent(a, b) {
+  if (a.length !== b.length) return false;
+  const byKey = new Map(a.map(it => [nameKey(it.name), it]));
+  return b.every(it => {
+    const other = byKey.get(nameKey(it.name));
+    return !!other && other.qty === it.qty && other.unit === it.unit;
+  });
+}
+
+function loadNeedsConfirm() {
+  return state.current.length > 0 && !state.saved.some(l => sameContent(state.current, l.items));
+}
+
+function leaveField() {
+  if (document.activeElement && document.activeElement !== document.body) {
+    document.activeElement.blur();
+  }
+}
+
+function renderPanel() {
+  const lists = state.saved.slice()
+    .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+  savedListsEl.textContent = '';
+  for (const l of lists) {
+    const li = document.createElement('li');
+    const name = document.createElement('span');
+    name.className = 'savedName';
+    const n = l.items.length;
+    name.textContent = l.name + ' · ' + n + (n === 1 ? ' item' : ' items');
+    li.appendChild(name);
+    const load = document.createElement('button');
+    load.type = 'button';
+    load.className = 'loadBtn';
+    load.textContent = 'Load';
+    load.dataset.key = nameKey(l.name);
+    li.appendChild(load);
+    savedListsEl.appendChild(li);
+  }
+  noSavedEl.hidden = lists.length > 0;
+}
+
+function openPanel() {
+  cancelConfirm();
+  if (editing) endEdit();
+  listNameInput.value = '';
+  renderPanel();
+  setMode('panel');
+  leaveField();
+}
+
+function closePanel() {
+  cancelConfirm();
+  setMode('actions');
+  leaveField();
+}
+
+listsBtn.addEventListener('click', openPanel);
+closePanelBtn.addEventListener('click', closePanel);
+
+saveListForm.addEventListener('submit', e => {
+  e.preventDefault();
+  if (handleConfirmTap(saveListBtn)) return;
+  cancelConfirm();
+  const name = normalizeName(listNameInput.value);
+  if (name === '') {
+    showMessage(MSG.noListName);
+    return;
+  }
+  if (state.current.length === 0) {
+    showMessage(MSG.emptyList);
+    return;
+  }
+  const existing = state.saved.find(l => nameKey(l.name) === nameKey(name));
+  if (existing) {
+    startConfirm(saveListBtn, () => {
+      existing.items = copyItems(state.current); // keeps the original spelling
+      save();
+      renderPanel();
+      listNameInput.value = '';
+      showMessage(MSG.savedAs(existing.name));
+    });
+    return;
+  }
+  if (state.saved.length >= SETTINGS.MAX_SAVED) {
+    showMessage(MSG.full);
+    return;
+  }
+  state.saved.push({ name: name, items: copyItems(state.current) });
+  save();
+  renderPanel();
+  listNameInput.value = '';
+  showMessage(MSG.savedAs(name));
+});
+
+// Typing a different name cancels a pending overwrite Confirm.
+listNameInput.addEventListener('input', () => {
+  if (confirmState && confirmState.button === saveListBtn) cancelConfirm();
+});
+
+savedListsEl.addEventListener('click', e => {
+  const button = e.target.closest('.loadBtn');
+  if (!button) return;
+  if (handleConfirmTap(button)) return;
+  const list = state.saved.find(l => nameKey(l.name) === button.dataset.key);
+  if (!list) return;
+  const load = () => {
+    state.current = copyItems(list.items);
+    save();
+    closePanel();
+    render();
+    listEl.scrollTop = 0;
+    showMessage(MSG.loaded(list.name));
+  };
+  if (loadNeedsConfirm()) {
+    startConfirm(button, load);
+  } else {
+    cancelConfirm();
+    load();
+  }
+});
+
+clearListBtn.addEventListener('click', () => {
+  if (handleConfirmTap(clearListBtn)) return;
+  startConfirm(clearListBtn, () => {
+    state.current = [];
+    save();
+    closePanel();
+    render();
+    showMessage(MSG.listCleared);
   });
 });
 
