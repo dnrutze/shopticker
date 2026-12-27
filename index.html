@@ -263,6 +263,10 @@ const SETTINGS = {
   MSG_MS: 3000,
   HIGHLIGHT_MS: 1500,
   KEYBOARD_OPEN_RATIO: 0.85, // keyboard counts as open below 85 % of the largest visible height
+  KEYBOARD_KEY: 'ShopTicker-keyboard', // stored text-keyboard height per orientation (SPEC 93)
+  KEYBOARD_SETTLE_MS: 300,   // the text-keyboard height is stored after this long unchanged
+  KEYBOARD_MIN_PX: 100,      // stored heights outside 100 px ... 70 % of the full height
+  KEYBOARD_MAX_RATIO: 0.7,   // are ignored as impossible
   UNITS: ['g', 'ml', 'pcs'],
   DEFAULT_QTY: 1,
   DEFAULT_UNIT: 'pcs',
@@ -900,18 +904,81 @@ qtyInput.addEventListener('click', selectQty);
 let fullHeight = 0;
 let fullHeightWidth = 0;
 
+// While a keyboard is open, the bar stays at the height that fits the text
+// keyboard, also above the (lower) number keyboard, so switching fields never
+// moves it; Safari otherwise draws the cursor where the bar was (SPEC 76, 93).
+// The text-keyboard height is stored per orientation under its own key. It is
+// only a hint: the bar is never placed lower than the visible area allows.
+let textKeyboard = readTextKeyboard(); // { portrait?: px, landscape?: px }
+let settleTimer = null;
+
+function readTextKeyboard() {
+  try {
+    const data = JSON.parse(localStorage.getItem(SETTINGS.KEYBOARD_KEY));
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+    const out = {};
+    for (const k of ['portrait', 'landscape']) {
+      if (typeof data[k] === 'number') out[k] = data[k];
+    }
+    return out;
+  } catch (e) {
+    return {}; // missing, unreadable or blocked: start without a value
+  }
+}
+
+function orientation(vv) {
+  return vv.width > fullHeight ? 'landscape' : 'portrait';
+}
+
+function knownTextKeyboard(vv) {
+  const px = textKeyboard[orientation(vv)];
+  const ok = Number.isFinite(px) && px >= SETTINGS.KEYBOARD_MIN_PX &&
+    px <= fullHeight * SETTINGS.KEYBOARD_MAX_RATIO;
+  return ok ? px : null;
+}
+
+function isTextField(el) {
+  return !!el && el.tagName === 'INPUT' && el.type === 'text' && el.inputMode !== 'numeric';
+}
+
+// Once the text keyboard has stayed the same height for KEYBOARD_SETTLE_MS,
+// remember (and store) that height: always the latest, not the smallest.
+function settleTextKeyboard(vv, heightNow) {
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => {
+    if (vv.height !== heightNow || !isTextField(document.activeElement)) return;
+    if (!document.documentElement.classList.contains('kb-open')) return;
+    textKeyboard[orientation(vv)] = Math.round(fullHeight - vv.height);
+    try {
+      localStorage.setItem(SETTINGS.KEYBOARD_KEY, JSON.stringify(textKeyboard));
+    } catch (e) {
+      // storage blocked: the value is still used until the app is closed
+    }
+    fitToVisualViewport();
+  }, SETTINGS.KEYBOARD_SETTLE_MS);
+}
+
 function fitToVisualViewport() {
   const vv = window.visualViewport;
   if (!vv) return;
-  document.body.style.top = vv.offsetTop + 'px';
-  document.body.style.height = vv.height + 'px';
   if (Math.round(vv.width) !== fullHeightWidth) {
     fullHeightWidth = Math.round(vv.width);
     fullHeight = 0;
   }
   fullHeight = Math.max(fullHeight, vv.height);
-  document.documentElement.classList.toggle('kb-open',
-    vv.height < fullHeight * SETTINGS.KEYBOARD_OPEN_RATIO);
+  const open = vv.height < fullHeight * SETTINGS.KEYBOARD_OPEN_RATIO;
+  let height = vv.height;
+  if (open) {
+    const kb = knownTextKeyboard(vv);
+    // Never taller than the visible area: the bar is never behind the keyboard.
+    if (kb !== null) height = Math.min(vv.height, fullHeight - kb);
+    if (isTextField(document.activeElement)) settleTextKeyboard(vv, vv.height);
+  } else {
+    clearTimeout(settleTimer);
+  }
+  document.body.style.top = vv.offsetTop + 'px';
+  document.body.style.height = height + 'px';
+  document.documentElement.classList.toggle('kb-open', open);
 }
 
 // Started from the home screen (installed app)? Only then do safe areas apply.
@@ -921,6 +988,8 @@ document.documentElement.classList.toggle('standalone', standalone);
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', fitToVisualViewport);
   window.visualViewport.addEventListener('scroll', fitToVisualViewport);
+  // A new field can keep the keyboard height unchanged (no resize event).
+  document.addEventListener('focusin', fitToVisualViewport);
 }
 
 // ===== Start =====

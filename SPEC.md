@@ -223,12 +223,12 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
 74. A double tap on Delete or on Confirm never deletes a second item or triggers another
     button (see also 80).
 75. After deleting the last item, the list shows "Your list is empty.".
-76. Open point: in the installed app on the iPhone, the text cursor is drawn 26 px away from
-    its field after switching between the text keyboard (name field) and the number keyboard
-    (quantity field). The two keyboards differ in height, so the bar moves 26 px, and Safari
-    draws the cursor at the bar's previous position. (Earlier notes blamed tapping Add; the
-    trigger is the keyboard switch. The Step 6 test copies did not switch keyboards.) A fix is
-    being tried in throwaway copies; index.html is not changed for it yet.
+76. Cursor: in Safari on the iPhone, the text cursor was drawn 26 px away from its field after
+    switching between the text keyboard (name field) and the number keyboard (quantity
+    field). The two keyboards differ in height, so the bar moved 26 px, and Safari drew the
+    cursor at the bar's previous position. Three test copies on the iPhone: unchanged (A)
+    and redrawing the cursor afterwards (B) showed the fault; keeping the bar still (C)
+    fixed it, except after a reload when the number keyboard opened first. Fix: see 93.
 77. Storage of saved lists: in ShopTicker, "saved" is a list of {name, items}; items have the
     same form as the current list, ticks included. Data without "saved" or with saved: []
     keeps working. "saved" is checked on its own (an array of at most 3 lists, each with a
@@ -298,3 +298,16 @@ A shopping list on my iPhone home screen that I can use with one hand in a shop.
     does not use window.innerHeight, because in the installed app it shrinks with the
     keyboard. A change of the visible width counts as turning the phone and starts a new
     largest height.
+93. While a keyboard is open, the bar stays at the height that fits the text keyboard, also
+    above the number keyboard and the unit picker; the gap above the lower number keyboard
+    (about 26 px) is accepted. The text-keyboard height (full height minus visible height,
+    in px) is stored in localStorage under its own key ShopTicker-keyboard, separately for
+    portrait and landscape, so it is known after a restart; the shopping list data is not
+    touched. It is updated each time a text field has the keyboard open and the visible
+    height has not changed for 0.3 s; the latest value counts. Missing, unreadable and
+    impossible values (not a number, below 100 px or above 70 % of the full height) are
+    ignored. The bar is never placed lower than the visible area, so a wrong value can only
+    leave a gap, never put the bar behind the keyboard. If storage is blocked, the value is
+    used until the app closes, without a message. With no keyboard open, the layout does not
+    change. Before the text keyboard has been seen once in an orientation, the bar still
+    moves once when switching keyboards.
